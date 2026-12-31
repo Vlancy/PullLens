@@ -2,6 +2,7 @@
 
 use App\Enums\Users\UserPermission;
 use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\Dashboard\TodayActivityController;
 use App\Http\Controllers\Docs\DocsController;
 use App\Http\Controllers\Repositories\RepositoryIndexController;
 use App\Http\Controllers\Repositories\RepositoryShowController;
@@ -62,6 +63,12 @@ Route::middleware(EnsurePublicPagesAreEnabled::class)->group(function (): void {
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Outside /reports, which needs every repository: this page narrows to the
+    // viewer's grants, like the dashboard panel that links to it.
+    Route::get('today', TodayActivityController::class)
+        ->middleware('permission:'.UserPermission::ViewReports->value)
+        ->name('today');
 
     // Deliberately gated on findings.view rather than reports.view: a Contributor
     // scoped to a few repositories must still be able to browse them. Which

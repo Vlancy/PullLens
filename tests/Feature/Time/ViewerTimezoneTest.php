@@ -62,13 +62,14 @@ test('the dashboard shows who worked today in the viewer\'s timezone', function 
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('timezone', 'Africa/Cairo')
-            ->has('today_activity', 2)
-            ->where('today_activity.0.author_login', 'early')
-            ->where('today_activity.0.first_commit_at', '2026-12-31T00:30:00+02:00')
-            ->where('today_activity.1.author_login', 'octo')
-            ->where('today_activity.1.commits', 2)
-            ->where('today_activity.1.first_commit_at', '2026-12-31T09:15:00+02:00')
-            ->where('today_activity.1.last_commit_at', '2026-12-31T11:00:00+02:00')
+            ->has('today_activity.people', 2)
+            ->where('today_activity.summary.first_commit_at', '2026-12-31T00:30:00+02:00')
+            ->where('today_activity.people.0.author_login', 'octo')
+            ->where('today_activity.people.0.commits', 2)
+            ->where('today_activity.people.0.first_commit_at', '2026-12-31T09:15:00+02:00')
+            ->where('today_activity.people.0.last_commit_at', '2026-12-31T11:00:00+02:00')
+            ->where('today_activity.people.1.author_login', 'early')
+            ->where('today_activity.people.1.first_commit_at', '2026-12-31T00:30:00+02:00')
             ->etc());
 });
 

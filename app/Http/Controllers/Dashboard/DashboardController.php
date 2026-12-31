@@ -22,6 +22,9 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
+    /** People shown on the dashboard; the rest are on the Today Activities page. */
+    private const TODAY_PEOPLE = 5;
+
     /**
      * Inject the dashboard statistics, system alert and today activity services this class delegates to.
      */
@@ -63,7 +66,10 @@ class DashboardController extends Controller
             'stats' => $stats,
             // Per-person activity belongs to the reports area; null hides the panel.
             'today_activity' => $request->user()->hasPermission(UserPermission::ViewReports)
-                ? $this->todayActivity->handle($scope)
+                ? [
+                    'summary' => $this->todayActivity->summary($scope),
+                    'people' => $this->todayActivity->latestPeople($scope, self::TODAY_PEOPLE),
+                ]
                 : null,
             'findings_by_severity' => $canViewFindings ? $this->statistics->findingCountsBySeverity($scope) : [],
             'findings_by_category' => $canViewFindings ? $this->statistics->findingCountsByCategory($scope) : [],
