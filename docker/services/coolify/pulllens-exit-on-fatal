@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Supervisor event listener: stop supervisord, and so the container, once any program
+is FATAL - it kept dying on start and supervisor gave up on it."""
+import os
+import signal
+import sys
+
+
+def write(text):
+    sys.stdout.write(text)
+    sys.stdout.flush()
+
+
+while True:
+    write("READY\n")
+    header = dict(token.split(":", 1) for token in sys.stdin.readline().split())
+    payload = sys.stdin.read(int(header["len"]))
+    sys.stderr.write("pulllens: %s, stopping the container\n" % payload)
+    sys.stderr.flush()
+    os.kill(os.getppid(), signal.SIGTERM)
+    write("RESULT 2\nOK")

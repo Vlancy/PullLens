@@ -142,6 +142,41 @@ would never reach this server. Set `APP_URL` to the public `https://` address in
 
 To use your own proxy, set `APP_PORT` to a free port, forward to `127.0.0.1:${APP_PORT}` and pass the usual headers. `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Port` and `X-Forwarded-For` are trusted by the application, so Laravel generates `https://` URLs without further configuration. Soketi listens separately on `SOKETI_FORWARD_PORT`, and its `/app/` and `/apps/` paths need proxying too if you want realtime updates over `wss://`.
 
+## Coolify
+
+`compose.coolify.yml` runs PullLens on [Coolify](https://coolify.io) as a single
+container: Nginx, PHP-FPM, Horizon and the scheduler. PostgreSQL and Redis/Valkey are
+separate Coolify resources. `compose.yml` and `install.sh` are not involved.
+
+1. Create a PostgreSQL 17 resource and a Redis or Valkey resource on the same server and
+   destination.
+2. Add a new resource from the Git repository with the **Docker Compose** build strategy,
+   Base Directory `/` and Docker Compose Location `/compose.coolify.yml`.
+3. Turn on **Advanced > Docker compose > Connect to predefined network**. Without it the
+   container cannot reach the two databases.
+4. Under **Domains**, give the `app` service your address with the container port, for
+   example `https://pulllens.example.com:8080`. Visitors still use port 443.
+5. Fill in the required environment variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `APP_KEY` | output of `echo "base64:$(openssl rand -base64 32)"`; never change it afterwards |
+   | `APP_URL` | the public address, `https://` included, without the port |
+   | `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | from the PostgreSQL resource; the host is the one in its internal URL |
+   | `REDIS_HOST`, `REDIS_PASSWORD` | from the Redis resource, likewise |
+   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first administrator, created only while there are no users |
+
+6. Deploy. For a deploy on every push, connect the repository through Coolify's GitHub App
+   or add its webhook, and leave automatic deployment on.
+
+Each deploy builds the image from the pushed commit (`composer install`, `npm ci`,
+`npm run build`), then the new container runs `migrate --force`, seeds roles and
+permissions, runs `optimize` and `queue:restart`, and starts serving. If one of those steps
+fails the container stops and the reason is in its logs.
+
+Application variables not listed in `compose.coolify.yml` do not reach Laravel; add them to
+its `environment:` block first.
+
 ## Useful Commands
 
 Start the stack:

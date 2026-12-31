@@ -1,0 +1,49 @@
+#!/bin/sh
+# Deploy tasks, then every process. A deploy is always a new container, so this runs once
+# per deploy and before the health check can pass. Any failing step stops the container,
+# so a broken release shows up as a failed deploy rather than a half-working site.
+set -e
+cd /var/www/html
+
+echo "pulllens: waiting for the database"
+attempt=1
+until reason="$(php -r '
+    try {
+        new PDO(
+            sprintf("pgsql:host=%s;port=%s;dbname=%s;connect_timeout=3", getenv("DB_HOST"), getenv("DB_PORT") ?: 5432, getenv("DB_DATABASE")),
+            getenv("DB_USERNAME"),
+            getenv("DB_PASSWORD"),
+        );
+    } catch (PDOException $e) {
+        echo $e->getMessage();
+        exit(1);
+    }
+')"; do
+    if [ "$attempt" -ge 20 ]; then
+        echo "pulllens: no database connection after $attempt attempts: $reason" >&2
+        exit 1
+    fi
+    attempt=$((attempt + 1))
+    sleep 3
+done
+
+# Not --isolated: that lock outlives a container killed mid-migration, and the next deploy
+# would skip its migrations and still report success.
+echo "pulllens: running migrations"
+php artisan migrate --force --no-interaction
+
+# Safe on every deploy: adds permissions a release introduced, and creates the
+# administrator only while there are no users at all.
+echo "pulllens: seeding roles and the first administrator"
+php artisan db:seed --force --no-interaction
+
+php artisan storage:link --force --no-interaction
+
+echo "pulllens: caching config, events, routes and views"
+php artisan optimize
+
+# Workers left over from the previous container pick up the new release or exit.
+php artisan queue:restart
+
+echo "pulllens: starting PHP-FPM, Nginx, Horizon and the scheduler"
+exec supervisord -c /etc/supervisor/supervisord.conf

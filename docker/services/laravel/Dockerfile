@@ -163,3 +163,34 @@ RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/bin/c
     && php artisan package:discover --ansi \
     && mkdir -p storage bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
+
+# ---------------------------------------------------------------------------------
+# One container that is the whole application - Nginx, PHP-FPM, Horizon and the scheduler
+# - for compose.coolify.yml. The release workflow and compose.yml both name `production`
+# as their target, so nothing here reaches the published image.
+# ---------------------------------------------------------------------------------
+FROM production AS coolify
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx supervisor \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown -R www-data:www-data /var/lib/nginx /var/log/nginx
+
+ENV PHP_FPM_MAX_CHILDREN=10 \
+    HOME=/tmp
+
+COPY docker/services/coolify/nginx.conf /etc/nginx/nginx.conf
+COPY docker/services/coolify/supervisord.conf /etc/supervisor/supervisord.conf
+# Pool files load alphabetically and the last value wins.
+COPY docker/services/coolify/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-coolify.conf
+COPY --chmod=755 docker/services/coolify/pulllens-coolify docker/services/coolify/pulllens-exit-on-fatal /usr/local/bin/
+
+USER www-data
+
+EXPOSE 8080
+
+# The base image asks for QUIT, which is PHP-FPM's graceful stop. Here it is supervisord
+# that receives the signal, and TERM is what makes it stop its children in order.
+STOPSIGNAL SIGTERM
+
+CMD ["pulllens-coolify"]
