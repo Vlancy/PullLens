@@ -7,6 +7,7 @@ import {
     Gauge,
     GitPullRequest,
     LayoutGrid,
+    Radio,
     Settings,
     ShieldAlert,
     ShieldCheck,
@@ -26,7 +27,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, today } from '@/routes';
 import { index as rolesIndex } from '@/routes/admin/roles';
 import { index as usersIndex } from '@/routes/admin/users';
 import { edit as editAiProviders } from '@/routes/ai-providers';
@@ -40,6 +41,12 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Today Activities',
+        href: today().url,
+        icon: Radio,
+        permission: 'reports.view',
     },
     {
         title: 'Repositories',

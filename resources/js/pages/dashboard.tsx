@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     Bot,
@@ -11,10 +11,11 @@ import {
     XCircle,
 } from 'lucide-react';
 import type { ElementType } from 'react';
+import { TodayActivities } from '@/components/today-activities';
+import type { TodayPerson, TodaySummary } from '@/components/today-activities';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatTime } from '@/lib/time';
 import { dashboard } from '@/routes';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -62,15 +63,6 @@ type TopRepository = {
     findings_count: number;
 };
 
-type TodayActivity = {
-    author_login: string;
-    author_name: string | null;
-    author_avatar_url: string | null;
-    commits: number;
-    first_commit_at: string | null;
-    last_commit_at: string | null;
-};
-
 type SystemAlert = {
     type: 'ai_provider' | 'git_provider';
     message: string;
@@ -83,7 +75,7 @@ type Props = {
     can_view_findings: boolean;
     stats: Stats;
     /** Null for roles without reports.view. */
-    today_activity: TodayActivity[] | null;
+    today_activity: { summary: TodaySummary; people: TodayPerson[] } | null;
     findings_by_severity: Record<string, number>;
     findings_by_category: Record<string, number>;
     verdict_distribution: Record<string, number>;
@@ -267,80 +259,6 @@ function EmptyState({ message }: { message: string }) {
     );
 }
 
-function TodayPanel({ people }: { people: TodayActivity[] }) {
-    const { timezone } = usePage().props;
-
-    return (
-        <Card>
-            <CardHeader className="pb-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <CardTitle className="text-sm font-medium">
-                        Who worked today
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                        {people.length > 0 &&
-                            `${people.length} active, first commit at ${formatTime(people[0].first_commit_at, timezone)} · `}
-                        {timezone}
-                    </p>
-                </div>
-            </CardHeader>
-            <CardContent>
-                {people.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        No commits yet today.
-                    </p>
-                ) : (
-                    <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
-                        {people.map((person) => {
-                            const name =
-                                person.author_name ?? person.author_login;
-
-                            return (
-                                <li
-                                    key={person.author_login}
-                                    className="flex items-center gap-3"
-                                >
-                                    <Avatar className="size-8 shrink-0">
-                                        <AvatarImage
-                                            src={
-                                                person.author_avatar_url ??
-                                                undefined
-                                            }
-                                            alt=""
-                                        />
-                                        <AvatarFallback className="text-xs">
-                                            {name.slice(0, 2).toUpperCase()}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">
-                                            {name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {plural(person.commits, 'commit')}
-                                        </p>
-                                    </div>
-                                    <div className="shrink-0 text-right">
-                                        <p className="text-sm font-medium tabular-nums">
-                                            {formatTime(
-                                                person.first_commit_at,
-                                                timezone,
-                                            )}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            first commit
-                                        </p>
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                )}
-            </CardContent>
-        </Card>
-    );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function Dashboard({
@@ -409,7 +327,7 @@ export default function Dashboard({
                     </div>
                 )}
 
-                {today_activity && <TodayPanel people={today_activity} />}
+                {today_activity && <TodayActivities {...today_activity} />}
 
                 {/* ── Stat cards ─────────────────────────────────────────── */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
