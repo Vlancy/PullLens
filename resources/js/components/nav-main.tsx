@@ -11,41 +11,16 @@ import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
-    SidebarMenuAction,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { toUrl } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
-
-/** Where a section's open state is remembered between visits. */
-function storageKey(item: NavItem): string {
-    return `nav-section:${toUrl(item.href)}`;
-}
-
-/** The remembered open state of a section, or null when there is none. */
-function readOpen(item: NavItem): boolean | null {
-    try {
-        const stored = window.localStorage.getItem(storageKey(item));
-
-        return stored === null ? null : stored === '1';
-    } catch {
-        return null;
-    }
-}
-
-function writeOpen(item: NavItem, open: boolean): void {
-    try {
-        window.localStorage.setItem(storageKey(item), open ? '1' : '0');
-    } catch {
-        // Storage can be unavailable (private mode, blocked site data); the
-        // section still toggles, it just is not remembered.
-    }
-}
 
 /**
  * The navigating element for a nav item. Props are forwarded so that a parent using
@@ -79,43 +54,47 @@ function ItemLink({
 }
 
 /**
- * A parent item with children. The label still navigates; the chevron toggles
- * the sub list. A section holding the current page starts open; otherwise it
- * keeps whatever the user last chose, collapsed by default. In icon mode the
- * sidebar hides both the chevron and the sub list.
+ * A parent item with children. The whole row toggles the sub list, which starts
+ * collapsed; while closed, the row is highlighted if it holds the current page.
+ * In icon mode there is no room for the sub list, so the row navigates instead.
  */
 function NavSection({ item }: { item: NavItem }) {
     const { isCurrentOrParentUrl, isCurrentUrl } = useCurrentUrl();
+    const { state, isMobile } = useSidebar();
+    const [open, setOpen] = useState(false);
     const children = item.children ?? [];
     const containsCurrent =
         (!item.external && isCurrentOrParentUrl(item.href)) ||
         children.some((child) => isCurrentOrParentUrl(child.href));
-    const [open, setOpen] = useState<boolean>(
-        () => containsCurrent || (readOpen(item) ?? false),
-    );
 
-    function onOpenChange(next: boolean) {
-        setOpen(next);
-        writeOpen(item, next);
-    }
-
-    return (
-        <Collapsible asChild open={open} onOpenChange={onOpenChange}>
+    if (state === 'collapsed' && !isMobile) {
+        return (
             <SidebarMenuItem>
                 <SidebarMenuButton
                     asChild
-                    isActive={!item.external && isCurrentOrParentUrl(item.href)}
+                    isActive={containsCurrent}
                     tooltip={{ children: item.title }}
                 >
                     <ItemLink item={item} />
                 </SidebarMenuButton>
+            </SidebarMenuItem>
+        );
+    }
+
+    return (
+        <Collapsible asChild open={open} onOpenChange={setOpen}>
+            <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                    <SidebarMenuAction
-                        aria-label={`${open ? 'Collapse' : 'Expand'} ${item.title}`}
-                        className="data-[state=open]:rotate-90"
-                    >
-                        <ChevronRight />
-                    </SidebarMenuAction>
+                    <SidebarMenuButton isActive={containsCurrent && !open}>
+                        {item.icon && <item.icon />}
+                        <span>{item.title}</span>
+                        <ChevronRight
+                            className={cn(
+                                'ml-auto transition-transform',
+                                open && 'rotate-90',
+                            )}
+                        />
+                    </SidebarMenuButton>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                     <SidebarMenuSub>

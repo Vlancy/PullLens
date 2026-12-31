@@ -7,6 +7,7 @@ use App\Models\AI\AiUsageRecord;
 use App\Support\Access\RepositoryScope;
 use App\Support\Reports\DateSeries;
 use App\Support\Reports\ReportPeriod;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -173,14 +174,14 @@ class AiUsageReportService
     {
         $rows = $this->baseQuery($scope)
             ->toBase()
-            ->where('ai_usage_records.created_at', '>=', now()->subDays(self::TREND_DAYS - 1)->startOfDay())
+            ->where('ai_usage_records.created_at', '>=', ViewerTimezone::now()->subDays(self::TREND_DAYS - 1)->startOfDay()->utc())
             ->select([
-                DB::raw('CAST(ai_usage_records.created_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('ai_usage_records.created_at').' as date'),
                 DB::raw('COUNT(*) as calls'),
                 DB::raw('COALESCE(SUM(total_tokens), 0) as tokens'),
                 DB::raw('COALESCE(SUM(cost_usd), 0) as cost'),
             ])
-            ->groupBy(DB::raw('CAST(ai_usage_records.created_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('ai_usage_records.created_at')))
             ->get()
             ->keyBy('date');
 

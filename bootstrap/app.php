@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureRegistrationIsDisabled;
 use App\Http\Middleware\GuardResponseHeaderSize;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,9 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        // Appearance and sidebar cookies are read by JS before hydration and hold no
+        // Appearance, sidebar and timezone cookies are written or read by JS and hold no
         // security-relevant data; everything else stays encrypted.
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', ViewerTimezone::COOKIE]);
 
         // Provider webhooks are authenticated by HMAC signature, not by a session token.
         $middleware->preventRequestForgery(except: ['webhooks/*']);

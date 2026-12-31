@@ -6,6 +6,7 @@ use App\Enums\Users\UserPermission;
 use App\Http\Controllers\Controller;
 use App\Services\Dashboard\DashboardStatisticsService;
 use App\Services\Dashboard\SystemAlertService;
+use App\Services\Dashboard\TodayActivityService;
 use App\Support\Access\RepositoryScope;
 use App\Support\Presenters\GIT\RepositoryPresenter;
 use App\Support\Presenters\GIT\ReviewPresenter;
@@ -22,11 +23,12 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     /**
-     * Inject the dashboard statistics service and system alert service this class delegates to.
+     * Inject the dashboard statistics, system alert and today activity services this class delegates to.
      */
     public function __construct(
         private readonly DashboardStatisticsService $statistics,
         private readonly SystemAlertService $alerts,
+        private readonly TodayActivityService $todayActivity,
     ) {}
 
     /**
@@ -59,6 +61,10 @@ class DashboardController extends Controller
             'system_alerts' => $this->alerts->handle($request->user()),
             'can_view_findings' => $canViewFindings,
             'stats' => $stats,
+            // Per-person activity belongs to the reports area; null hides the panel.
+            'today_activity' => $request->user()->hasPermission(UserPermission::ViewReports)
+                ? $this->todayActivity->handle($scope)
+                : null,
             'findings_by_severity' => $canViewFindings ? $this->statistics->findingCountsBySeverity($scope) : [],
             'findings_by_category' => $canViewFindings ? $this->statistics->findingCountsByCategory($scope) : [],
             'verdict_distribution' => $canViewFindings ? $this->statistics->reviewCountsByVerdict($scope) : [],

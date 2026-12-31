@@ -7,6 +7,7 @@ use App\Enums\GIT\FindingSource;
 use App\Models\GIT\PullRequestReviewFinding;
 use App\Support\Access\RepositoryScope;
 use App\Support\Reports\DateSeries;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -78,12 +79,12 @@ class FindingStatisticsService
     public function trend(RepositoryScope $scope, ?string $authorLogin, ?FindingSource $source = null): array
     {
         $rows = $this->scoped($scope, $authorLogin, $source)
-            ->where('created_at', '>=', now()->subDays(self::TREND_DAYS - 1)->startOfDay())
+            ->where('created_at', '>=', ViewerTimezone::now()->subDays(self::TREND_DAYS - 1)->startOfDay()->utc())
             ->select([
-                DB::raw('CAST(created_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('created_at').' as date'),
                 DB::raw('COUNT(*) as count'),
             ])
-            ->groupBy(DB::raw('CAST(created_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('created_at')))
             ->get()
             ->keyBy('date');
 

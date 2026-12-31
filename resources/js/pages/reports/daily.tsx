@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { ReportsNav } from '@/components/reports-nav';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
@@ -8,6 +8,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { formatTime } from '@/lib/time';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,6 +17,8 @@ type DailyStats = {
     prs_opened: number;
     prs_merged: number;
     commits: number;
+    first_commit_at: string | null;
+    last_commit_at: string | null;
     additions: number;
     deletions: number;
     findings: number;
@@ -79,6 +82,8 @@ function sumField(days: DailyStats[], key: keyof DailyStats): number {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function ReportsDaily({ days, period, author, authors }: Props) {
+    const { timezone } = usePage().props;
+
     function handlePeriodChange(p: string) {
         router.get(
             '/reports/daily',
@@ -114,7 +119,8 @@ export default function ReportsDaily({ days, period, author, authors }: Props) {
                 <div>
                     <h1 className="text-2xl font-bold">Daily Activity</h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        System-wide commit, PR, and review activity by day
+                        System-wide commit, PR, and review activity by day, in{' '}
+                        {timezone} time
                     </p>
                 </div>
 
@@ -216,6 +222,12 @@ export default function ReportsDaily({ days, period, author, authors }: Props) {
                                                 Commits
                                             </th>
                                             <th className="px-4 py-3">
+                                                First commit
+                                            </th>
+                                            <th className="px-4 py-3">
+                                                Last commit
+                                            </th>
+                                            <th className="px-4 py-3">
                                                 <TooltipProvider>
                                                     <Tooltip>
                                                         <TooltipTrigger className="cursor-help underline decoration-dotted">
@@ -308,6 +320,19 @@ export default function ReportsDaily({ days, period, author, authors }: Props) {
                                                         <span className="text-muted-foreground">
                                                             -
                                                         </span>
+                                                    )}
+                                                </td>
+
+                                                <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                                                    {formatTime(
+                                                        day.first_commit_at,
+                                                        timezone,
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                                                    {formatTime(
+                                                        day.last_commit_at,
+                                                        timezone,
                                                     )}
                                                 </td>
 

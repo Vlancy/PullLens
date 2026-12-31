@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\Users\UserPermission;
 use App\Models\Users\User;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Laravel\Horizon\Horizon;
@@ -44,6 +45,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'timezone' => ViewerTimezone::name(),
             'auth' => [
                 'user' => $this->userPayload($user),
                 'permissions' => $this->permissionPayload($user),

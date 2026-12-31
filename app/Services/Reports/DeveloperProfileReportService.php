@@ -9,6 +9,7 @@ use App\Models\GIT\PullRequestReviewFinding;
 use App\Models\GIT\RepositoryCommit;
 use App\Support\Database\Table;
 use App\Support\Reports\DateSeries;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -67,15 +68,15 @@ class DeveloperProfileReportService
     {
         $rows = RepositoryCommit::query()
             ->where('author_login', $login)
-            ->where('committed_at', '>=', now()->subDays(self::CALENDAR_DAYS - 1)->startOfDay())
+            ->where('committed_at', '>=', ViewerTimezone::now()->subDays(self::CALENDAR_DAYS - 1)->startOfDay()->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
             ->select([
-                DB::raw('CAST(committed_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('committed_at').' as date'),
                 DB::raw('COUNT(*) as commits'),
                 DB::raw('SUM(additions) as additions'),
                 DB::raw('SUM(deletions) as deletions'),
             ])
-            ->groupBy(DB::raw('CAST(committed_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('committed_at')))
             ->get()
             ->keyBy('date');
 
@@ -96,14 +97,14 @@ class DeveloperProfileReportService
     {
         $rows = PullRequest::query()
             ->where('author_login', $login)
-            ->where('opened_at', '>=', now()->startOfWeek()->subWeeks(self::TREND_WEEKS - 1))
+            ->where('opened_at', '>=', ViewerTimezone::now()->startOfWeek()->subWeeks(self::TREND_WEEKS - 1)->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
             ->select([
-                DB::raw("DATE_TRUNC('week', opened_at)::date as week"),
+                DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('opened_at').')::date as week'),
                 DB::raw('COUNT(*) as opened'),
                 DB::raw('SUM(CASE WHEN merged_at IS NOT NULL THEN 1 ELSE 0 END) as merged'),
             ])
-            ->groupBy(DB::raw("DATE_TRUNC('week', opened_at)::date"))
+            ->groupBy(DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('opened_at').')::date'))
             ->get()
             ->keyBy('week');
 
@@ -127,14 +128,14 @@ class DeveloperProfileReportService
             ->from(Table::as(PullRequestReviewFinding::class, 'f'))
             ->join(Table::as(PullRequest::class, 'pr'), 'pr.id', '=', 'f.pull_request_id')
             ->where('pr.author_login', $login)
-            ->where('f.created_at', '>=', now()->startOfWeek()->subWeeks(self::TREND_WEEKS - 1))
+            ->where('f.created_at', '>=', ViewerTimezone::now()->startOfWeek()->subWeeks(self::TREND_WEEKS - 1)->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('f.git_repository_id', $repositoryId))
             ->select([
-                DB::raw("DATE_TRUNC('week', f.created_at)::date as week"),
+                DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('f.created_at').')::date as week'),
                 DB::raw('COUNT(*) as count'),
                 DB::raw("SUM(CASE WHEN f.severity IN ('{$highRisk}') THEN 1 ELSE 0 END) as high_risk"),
             ])
-            ->groupBy(DB::raw("DATE_TRUNC('week', f.created_at)::date"))
+            ->groupBy(DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('f.created_at').')::date'))
             ->get()
             ->keyBy('week');
 
@@ -193,13 +194,13 @@ class DeveloperProfileReportService
     {
         $counts = RepositoryCommit::query()
             ->where('author_login', $login)
-            ->where('committed_at', '>=', now()->subDays(self::CALENDAR_DAYS)->startOfDay())
+            ->where('committed_at', '>=', ViewerTimezone::now()->subDays(self::CALENDAR_DAYS)->startOfDay()->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
             ->select([
-                DB::raw('EXTRACT(DOW FROM committed_at)::int as dow'),
+                DB::raw('EXTRACT(DOW FROM '.ViewerTimezone::sql('committed_at').')::int as dow'),
                 DB::raw('COUNT(*) as commits'),
             ])
-            ->groupBy(DB::raw('EXTRACT(DOW FROM committed_at)::int'))
+            ->groupBy(DB::raw('EXTRACT(DOW FROM '.ViewerTimezone::sql('committed_at').')::int'))
             ->pluck('commits', 'dow');
 
         return Collection::make(range(0, 6))
