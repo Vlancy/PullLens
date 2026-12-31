@@ -33,3 +33,6 @@ LARAVEL_REPOSITORY_PATTERN.md
 
 # Written by install_tls.sh when HTTPS is terminated inside the stack.
 /docker/config/nginx/tls.conf
+
+# Local marketing assets, never published.
+/marketing/

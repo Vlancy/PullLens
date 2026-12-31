@@ -1,0 +1,88 @@
+# PullLens on Coolify: the application only, in one container.
+#
+# compose.yml is the self-contained stack that install.sh runs. This file is for Coolify,
+# where PostgreSQL and Redis/Valkey are resources of their own and Coolify's proxy
+# terminates TLS. Setup steps are in DOCKER.md, under "Coolify".
+#
+# Every deploy builds the image from the commit being deployed (composer install, npm ci,
+# npm run build). The container then migrates, seeds roles, caches config/routes/views and
+# restarts the queue before it turns healthy: docker/services/coolify/pulllens-coolify.
+#
+# Every ${VARIABLE} below appears on the resource's Environment Variables page. `:?` is
+# required, `:-` has a default. Laravel only sees variables that are listed here.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/services/laravel/Dockerfile
+      target: coolify
+    restart: unless-stopped
+    environment:
+      # Tells Coolify's proxy which container port to route the domain to.
+      SERVICE_URL_APP_8080: /
+
+      APP_NAME: ${APP_NAME:-PullLens}
+      APP_ENV: production
+      APP_DEBUG: "false"
+      # Generate with: echo "base64:$(openssl rand -base64 32)"
+      APP_KEY: ${APP_KEY:?}
+      # The public address, https:// included and without a port.
+      APP_URL: ${APP_URL:?}
+
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+      TELESCOPE_ENABLED: "false"
+
+      DB_CONNECTION: pgsql
+      DB_HOST: ${DB_HOST:?}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${DB_DATABASE:-pulllens}
+      DB_USERNAME: ${DB_USERNAME:-pulllens}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: ${REDIS_HOST:?}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      # Must stay above the longest job timeout (240s), or a slow job runs twice.
+      REDIS_QUEUE_RETRY_AFTER: ${REDIS_QUEUE_RETRY_AFTER:-300}
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+
+      # The first administrator, created only while there are no users.
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+
+      HOMEPAGE_LOGIN: ${HOMEPAGE_LOGIN:-true}
+      HIDE_LOGIN: ${HIDE_LOGIN:-false}
+      MATOMO_URL: ${MATOMO_URL:-}
+      MATOMO_SITE_ID: ${MATOMO_SITE_ID:-}
+
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_SCHEME: ${MAIL_SCHEME:-}
+      MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-PullLens}
+
+      PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-10}
+    volumes:
+      # Uploads and the vulnerability database.
+      - pulllens_storage:/var/www/html/storage
+    # Long enough for Horizon to finish the job it is running.
+    stop_grace_period: 270s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  pulllens_storage:
