@@ -44,10 +44,19 @@ class RepositorySelectionSynchronizer
             ? $this->browser->catalogAsApp($app)
             : $this->browser->catalog($account);
 
+        // Two accounts can reach the same repository. Tracking it under both would record
+        // every pull request, commit and review twice, so the first account keeps it. One
+        // this account already tracks is left alone: untracking deletes its history.
+        $elsewhere = array_diff(
+            $this->repositories->trackedByOtherAccounts($account),
+            $this->repositories->findRemovedForAccount($account, [])->pluck('provider_repo_id')->all(),
+        );
+
         $selectedIds = collect($selections)
             ->pluck('provider_repo_id')
             ->map(fn ($id): int => (int) $id)
             ->filter(fn (int $id): bool => $catalog->has($id))
+            ->reject(fn (int $id): bool => in_array($id, $elsewhere, true))
             ->unique()
             ->values();
 

@@ -63,13 +63,17 @@ class RepositoryCommit extends Model
      * Leave out merge commits when counting work.
      *
      * GitHub reports a merge's lines as everything it brought in, which repeats commits
-     * already recorded and credits them to whoever merged.
+     * already recorded and credits them to whoever merged. A squash commit repeats its
+     * pull request's commits the same way.
      *
      * @param  Builder<RepositoryCommit>  $query
      */
     public function scopeWithoutMerges(Builder $query): void
     {
-        $query->where('is_merge', false);
+        $query->where('is_merge', false)->whereNotExists(PullRequest::squashedInto(
+            $this->qualifyColumn('sha'),
+            $this->qualifyColumn('git_repository_id'),
+        ));
     }
 
     /**

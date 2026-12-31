@@ -110,7 +110,7 @@ class TaskLinker
 
         PullRequestTask::query()
             ->whereIn('id', $taskIds)
-            ->with('inboundLinks')
+            ->with(['inboundLinks' => fn ($q) => $q->whereRelation('task', 'is_repeat', false)])
             ->get()
             ->each(function (PullRequestTask $task): void {
                 $rework = 0;
@@ -166,6 +166,7 @@ class TaskLinker
         // Only tasks in the same repository are candidates. A key that matches
         // something elsewhere is a coincidence, not a relationship.
         $targets = PullRequestTask::query()
+            ->withoutRepeats()
             ->where('git_repository_id', $task->git_repository_id)
             ->whereIn('dedupe_key', $proposals->pluck('target_key')->unique()->all())
             ->whereKeyNot($task->getKey())

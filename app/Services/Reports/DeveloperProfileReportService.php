@@ -158,6 +158,7 @@ class DeveloperProfileReportService
 
         $rows = PullRequestCommit::query()
             ->from(Table::as(PullRequestCommit::class, 'c'))
+            ->where('c.is_merge', false)
             ->join(Table::as(PullRequest::class, 'pr'), 'pr.id', '=', 'c.pull_request_id')
             ->where('pr.author_login', $login)
             ->when($repositoryId, fn (Builder $q) => $q->where('pr.git_repository_id', $repositoryId))

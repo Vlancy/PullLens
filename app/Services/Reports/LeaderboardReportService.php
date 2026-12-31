@@ -90,6 +90,7 @@ class LeaderboardReportService
         return PullRequestCommit::query()
             ->from(Table::as(PullRequestCommit::class, 'c'))
             ->join(Table::as(PullRequest::class, 'pr'), 'pr.id', '=', 'c.pull_request_id')
+            ->countedOnce('c')
             ->whereIn('c.author_login', $logins)
             ->when($since, fn (Builder $q) => $q->where('pr.opened_at', '>=', $since))
             ->select(['c.author_login', DB::raw('COUNT(c.id) as commits')])

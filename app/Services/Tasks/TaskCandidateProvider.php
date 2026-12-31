@@ -29,6 +29,7 @@ class TaskCandidateProvider
     public function forRepository(GitRepository $repository, ?string $excludePullRequestId = null): array
     {
         return PullRequestTask::query()
+            ->withoutRepeats()
             ->with('pullRequest:id,number')
             ->where('git_repository_id', $repository->id)
             ->where('created_at', '>=', now()->subDays(self::LOOKBACK_DAYS))

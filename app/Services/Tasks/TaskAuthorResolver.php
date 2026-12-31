@@ -53,6 +53,8 @@ class TaskAuthorResolver
         $commits = PullRequestCommit::query()
             ->where('pull_request_id', $pullRequest->id)
             ->whereNotNull('author_login')
+            // A merge touches every file it brings in, which is not authorship.
+            ->where('is_merge', false)
             ->orderBy('committed_at')
             ->get(['author_login', 'author_name', 'author_avatar_url', 'files']);
 

@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'pull_request_id',
     'git_repository_id',
     'dedupe_key',
+    'is_repeat',
     'title',
     'type',
     'status',
@@ -62,6 +63,7 @@ class PullRequestTask extends Model
             'external_provider' => TaskTrackerProvider::class,
             'feature_source' => AttributionSource::class,
             'files' => 'array',
+            'is_repeat' => 'boolean',
             'estimated_hours' => 'float',
             'rework_count' => 'integer',
             'revision_count' => 'integer',
@@ -193,6 +195,16 @@ class PullRequestTask extends Model
                 ->orWhere('description', 'like', "%{$escaped}%")
                 ->orWhere('external_key', 'like', "%{$escaped}%");
         });
+    }
+
+    /**
+     * Leave out tasks a later pull request only carried onwards.
+     *
+     * @param  Builder<PullRequestTask>  $query
+     */
+    public function scopeWithoutRepeats(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('is_repeat'), false);
     }
 
     /**

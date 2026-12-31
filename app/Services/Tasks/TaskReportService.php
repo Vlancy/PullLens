@@ -228,6 +228,7 @@ class TaskReportService
     private function commitCountsByPullRequest(Collection $tasks): array
     {
         return DB::table('pull_request_commits')
+            ->where('is_merge', false)
             ->whereIn('pull_request_id', $tasks->pluck('pull_request_id')->unique()->all())
             ->select(['pull_request_id', DB::raw('COUNT(*) as total')])
             ->groupBy('pull_request_id')
@@ -251,6 +252,7 @@ class TaskReportService
         ?TaskType $type,
     ): Builder {
         $query = PullRequestTask::query()
+            ->withoutRepeats()
             ->delivered()
             ->deliveredBetween($period->startsAt(), $period->endsAt())
             ->when($authorLogin, fn (Builder $q) => $q->where('author_login', $authorLogin))

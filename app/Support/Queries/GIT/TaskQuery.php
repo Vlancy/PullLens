@@ -30,7 +30,7 @@ class TaskQuery
      */
     public function __construct(?Builder $query = null)
     {
-        $this->query = $query ?? PullRequestTask::query();
+        $this->query = $query ?? PullRequestTask::query()->withoutRepeats();
     }
 
     /**

@@ -54,6 +54,20 @@ class GitRepositoryRepository extends BaseRepository implements GitRepositoryRep
     }
 
     /**
+     * Provider ids of the repositories other accounts of the same provider already track.
+     *
+     * @return array<int, int>
+     */
+    public function trackedByOtherAccounts(GitAccount $account): array
+    {
+        return $this->query()
+            ->where('provider', $account->provider)
+            ->where('git_account_id', '!=', $account->id)
+            ->pluck('provider_repo_id')
+            ->all();
+    }
+
+    /**
      * Remove tracked repositories for an account that are not in the given id set.
      *
      * @param  array<int, int>  $providerRepoIds
