@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { ReportsNav } from '@/components/reports-nav';
@@ -11,6 +11,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { formatTime } from '@/lib/time';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,8 @@ type DailyRow = {
     useful_commits: number;
     additions: number;
     deletions: number;
+    first_commit_at: string | null;
+    last_commit_at: string | null;
     active_hours: number;
     prs_opened: number;
     is_productive: boolean;
@@ -107,6 +110,7 @@ export default function ReportsDeveloperDaily({
     repo_id,
     repositories,
 }: Props) {
+    const { timezone } = usePage().props;
     const [search, setSearch] = useState('');
 
     function handlePeriodChange(p: string) {
@@ -168,7 +172,8 @@ export default function ReportsDeveloperDaily({
                 <div>
                     <h1 className="text-2xl font-bold">Daily Effort</h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        What each developer worked on - day by day
+                        What each developer worked on - day by day, in{' '}
+                        {timezone} time
                     </p>
                 </div>
 
@@ -217,6 +222,12 @@ export default function ReportsDeveloperDaily({
                                         <th className="px-4 py-3">Date</th>
                                         <th className="px-4 py-3">Developer</th>
                                         <th className="px-4 py-3">Commits</th>
+                                        <th className="px-4 py-3">
+                                            First commit
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Last commit
+                                        </th>
                                         <th className="px-4 py-3">
                                             <TooltipProvider>
                                                 <Tooltip>
@@ -281,7 +292,7 @@ export default function ReportsDeveloperDaily({
                                             {/* Date header row */}
                                             <tr key={`date-${group.date}`}>
                                                 <td
-                                                    colSpan={7}
+                                                    colSpan={9}
                                                     className="bg-muted/60 px-4 py-2"
                                                 >
                                                     <span className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
@@ -363,6 +374,19 @@ export default function ReportsDeveloperDaily({
                                                                     }{' '}
                                                                     low-effort
                                                                 </span>
+                                                            )}
+                                                        </td>
+
+                                                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                                                            {formatTime(
+                                                                row.first_commit_at,
+                                                                timezone,
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                                                            {formatTime(
+                                                                row.last_commit_at,
+                                                                timezone,
                                                             )}
                                                         </td>
 

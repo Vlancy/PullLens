@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\GIT\PullRequest;
 use App\Support\Reports\DateSeries;
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -23,14 +24,14 @@ class WeeklyVelocityReportService
     public function handle(?string $repositoryId = null): array
     {
         $rows = PullRequest::query()
-            ->where('opened_at', '>=', now()->startOfWeek()->subWeeks(self::WEEKS - 1))
+            ->where('opened_at', '>=', ViewerTimezone::now()->startOfWeek()->subWeeks(self::WEEKS - 1)->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
             ->select([
-                DB::raw("DATE_TRUNC('week', opened_at)::date as week"),
+                DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('opened_at').')::date as week'),
                 DB::raw('COUNT(*) as opened'),
                 DB::raw('SUM(CASE WHEN merged_at IS NOT NULL THEN 1 ELSE 0 END) as merged'),
             ])
-            ->groupBy(DB::raw("DATE_TRUNC('week', opened_at)::date"))
+            ->groupBy(DB::raw("DATE_TRUNC('week', ".ViewerTimezone::sql('opened_at').')::date'))
             ->get()
             ->keyBy('week');
 

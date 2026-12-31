@@ -9,6 +9,7 @@ use App\Models\GIT\PullRequestReview;
 use App\Models\GIT\PullRequestReviewFinding;
 use App\Support\Database\Table;
 use App\Support\Reports\ReportPeriod;
+use App\Support\Time\ViewerTimezone;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -33,7 +34,7 @@ class DailyActivityReportService
      */
     public function handle(ReportPeriod $period, ?string $authorLogin = null): array
     {
-        $since = now()->subDays($period->days() ?? self::DEFAULT_DAYS)->startOfDay();
+        $since = $period->startsAt() ?? ViewerTimezone::now()->subDays(self::DEFAULT_DAYS)->startOfDay()->utc();
 
         $pullRequests = $this->pullRequestsByDate($since, $authorLogin);
         $commits = $this->commitsByDate($since, $authorLogin);
@@ -46,6 +47,8 @@ class DailyActivityReportService
                 'prs_opened' => (int) ($pullRequests[$date]->prs_opened ?? 0),
                 'prs_merged' => (int) ($pullRequests[$date]->prs_merged ?? 0),
                 'commits' => (int) ($commits[$date]->commits ?? 0),
+                'first_commit_at' => ViewerTimezone::iso($commits[$date]->first_commit_at ?? null),
+                'last_commit_at' => ViewerTimezone::iso($commits[$date]->last_commit_at ?? null),
                 'additions' => (int) ($commits[$date]->additions ?? 0),
                 'deletions' => (int) ($commits[$date]->deletions ?? 0),
                 'findings' => (int) ($findings[$date]->findings ?? 0),
@@ -57,7 +60,7 @@ class DailyActivityReportService
     }
 
     /**
-     * The sorted union of dates present in any dataset.
+     * The union of dates present in any dataset, newest first.
      *
      * @return Collection<int, string>
      */
@@ -66,7 +69,7 @@ class DailyActivityReportService
         return Collection::make($datasets)
             ->flatMap(static fn (Collection $set): array => $set->keys()->all())
             ->unique()
-            ->sort()
+            ->sortDesc()
             ->values();
     }
 
@@ -81,11 +84,11 @@ class DailyActivityReportService
             ->where('opened_at', '>=', $since)
             ->when($authorLogin, fn (Builder $q) => $q->where('author_login', $authorLogin))
             ->select([
-                DB::raw('CAST(opened_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('opened_at').' as date'),
                 DB::raw('COUNT(*) as prs_opened'),
                 DB::raw('SUM(CASE WHEN merged_at IS NOT NULL THEN 1 ELSE 0 END) as prs_merged'),
             ])
-            ->groupBy(DB::raw('CAST(opened_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('opened_at')))
             ->get()
             ->keyBy('date');
     }
@@ -101,12 +104,14 @@ class DailyActivityReportService
             ->where('committed_at', '>=', $since)
             ->when($authorLogin, fn (Builder $q) => $q->where('author_login', $authorLogin))
             ->select([
-                DB::raw('CAST(committed_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('committed_at').' as date'),
                 DB::raw('COUNT(*) as commits'),
+                DB::raw('MIN(committed_at) as first_commit_at'),
+                DB::raw('MAX(committed_at) as last_commit_at'),
                 DB::raw('SUM(additions) as additions'),
                 DB::raw('SUM(deletions) as deletions'),
             ])
-            ->groupBy(DB::raw('CAST(committed_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('committed_at')))
             ->get()
             ->keyBy('date');
     }
@@ -124,10 +129,10 @@ class DailyActivityReportService
             ->where('rev.reviewed_at', '>=', $since)
             ->when($authorLogin, fn (Builder $q) => $q->where('pr.author_login', $authorLogin))
             ->select([
-                DB::raw('CAST(rev.reviewed_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('rev.reviewed_at').' as date'),
                 DB::raw('COUNT(rev.id) as reviews'),
             ])
-            ->groupBy(DB::raw('CAST(rev.reviewed_at AS DATE)'))
+            ->groupBy(DB::raw(ViewerTimezone::sqlDate('rev.reviewed_at')))
             ->get()
             ->keyBy('date');
     }
@@ -141,7 +146,7 @@ class DailyActivityReportService
      */
     private function findingsByDate(CarbonInterface $since, ?string $authorLogin): Collection
     {
-        $day = 'CAST(COALESCE(rev.reviewed_at, f.created_at) AS DATE)';
+        $day = ViewerTimezone::sqlDate('COALESCE(rev.reviewed_at, f.created_at)');
 
         return PullRequestReviewFinding::query()
             ->from(Table::as(PullRequestReviewFinding::class, 'f'))

@@ -7,11 +7,13 @@ use App\Models\GIT\GitProviderApp;
 use App\Models\GIT\GitRepository;
 use App\Models\GIT\RepositoryCommit;
 use App\Services\Git\GitHubApiClient;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -96,7 +98,7 @@ class RecordPushActivity implements ShouldQueue
                 'author_name' => data_get($payload, 'author.name'),
                 'author_email' => data_get($payload, 'author.email'),
                 'message' => data_get($payload, 'message'),
-                'committed_at' => data_get($payload, 'timestamp'),
+                'committed_at' => $this->committedAt($payload),
                 'additions' => 0,
                 'deletions' => 0,
                 'changed_files_count' => $this->countChangedFiles($payload),
@@ -105,6 +107,21 @@ class RecordPushActivity implements ShouldQueue
         );
 
         return $commit->wasRecentlyCreated ? $commit : null;
+    }
+
+    /**
+     * The commit time in UTC.
+     *
+     * Push payloads carry the author's offset ("14:00+02:00"), unlike the REST API, and
+     * Eloquent drops an offset on save rather than converting it.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function committedAt(array $payload): ?CarbonInterface
+    {
+        $timestamp = data_get($payload, 'timestamp');
+
+        return filled($timestamp) ? Carbon::parse((string) $timestamp)->utc() : null;
     }
 
     /**

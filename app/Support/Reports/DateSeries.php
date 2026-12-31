@@ -2,6 +2,7 @@
 
 namespace App\Support\Reports;
 
+use App\Support\Time\ViewerTimezone;
 use Illuminate\Support\Collection;
 
 /**
@@ -25,7 +26,7 @@ final class DateSeries
     {
         return Collection::make(range($days - 1, 0))
             ->map(function (int $offset) use ($rows, $format): array {
-                $date = now()->subDays($offset)->format('Y-m-d');
+                $date = ViewerTimezone::now()->subDays($offset)->format('Y-m-d');
 
                 return $format($rows->get($date), $date);
             })
@@ -44,7 +45,7 @@ final class DateSeries
     {
         return Collection::make(range($weeks - 1, 0))
             ->map(function (int $offset) use ($rows, $format): array {
-                $week = now()->startOfWeek()->subWeeks($offset)->format('Y-m-d');
+                $week = ViewerTimezone::now()->startOfWeek()->subWeeks($offset)->format('Y-m-d');
 
                 return $format($rows->get($week), $week);
             })

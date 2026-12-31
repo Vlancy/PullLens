@@ -6,6 +6,7 @@ use App\Models\GIT\PullRequest;
 use App\Models\GIT\RepositoryCommit;
 use App\Support\Reports\LowEffortCommitRule;
 use App\Support\Reports\ReportPeriod;
+use App\Support\Time\ViewerTimezone;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -30,7 +31,7 @@ class DeveloperDailyReportService
      */
     public function handle(ReportPeriod $period, ?string $repositoryId = null): array
     {
-        $since = now()->subDays($period->days() ?? self::DEFAULT_DAYS)->startOfDay();
+        $since = $period->startsAt() ?? ViewerTimezone::now()->subDays(self::DEFAULT_DAYS)->startOfDay()->utc();
 
         $commitRows = $this->commitsByAuthorAndDay($since, $repositoryId);
         $prsOpened = $this->pullRequestsByAuthorAndDay($since, $repositoryId);
@@ -51,6 +52,8 @@ class DeveloperDailyReportService
                     'useful_commits' => $useful,
                     'additions' => (int) $row->additions,
                     'deletions' => (int) $row->deletions,
+                    'first_commit_at' => ViewerTimezone::iso($row->first_commit_at),
+                    'last_commit_at' => ViewerTimezone::iso($row->last_commit_at),
                     'active_hours' => round((float) $row->active_hours, 1),
                     'prs_opened' => (int) ($prsOpened["{$row->author_login}|{$row->date}"] ?? 0),
                     'is_productive' => $useful > 0,
@@ -70,7 +73,7 @@ class DeveloperDailyReportService
      */
     private function commitsByAuthorAndDay(CarbonInterface $since, ?string $repositoryId): Collection
     {
-        $day = DB::raw('CAST(committed_at AS DATE)');
+        $day = DB::raw(ViewerTimezone::sqlDate('committed_at'));
 
         return RepositoryCommit::query()
             ->whereNotNull('author_login')
@@ -80,8 +83,10 @@ class DeveloperDailyReportService
                 'author_login',
                 DB::raw('MAX(author_name) as author_name'),
                 DB::raw('MAX(author_avatar_url) as author_avatar_url'),
-                DB::raw('CAST(committed_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('committed_at').' as date'),
                 DB::raw('COUNT(*) as total_commits'),
+                DB::raw('MIN(committed_at) as first_commit_at'),
+                DB::raw('MAX(committed_at) as last_commit_at'),
                 DB::raw('SUM(additions) as additions'),
                 DB::raw('SUM(deletions) as deletions'),
                 DB::raw('EXTRACT(EPOCH FROM (MAX(committed_at) - MIN(committed_at))) / 3600 as active_hours'),
@@ -106,10 +111,10 @@ class DeveloperDailyReportService
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
             ->select([
                 'author_login',
-                DB::raw('CAST(opened_at AS DATE) as date'),
+                DB::raw(ViewerTimezone::sqlDate('opened_at').' as date'),
                 DB::raw('COUNT(*) as prs_opened'),
             ])
-            ->groupBy('author_login', DB::raw('CAST(opened_at AS DATE)'))
+            ->groupBy('author_login', DB::raw(ViewerTimezone::sqlDate('opened_at')))
             ->get();
 
         $keyed = [];

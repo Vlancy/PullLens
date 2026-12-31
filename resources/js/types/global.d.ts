@@ -11,6 +11,7 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            timezone: string;
             auth: Auth;
             sidebarOpen: boolean;
             telescope_enabled: boolean;

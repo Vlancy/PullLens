@@ -2,6 +2,7 @@
 
 namespace App\Support\Reports;
 
+use App\Support\Time\ViewerTimezone;
 use Carbon\CarbonInterface;
 
 /**
@@ -40,16 +41,18 @@ enum ReportPeriod: string implements \JsonSerializable
 
     /**
      * The inclusive lower bound for this window, or null when unbounded.
+     *
+     * Days begin at the viewer's midnight; the result is in UTC, ready to bind.
      */
     public function startsAt(): ?CarbonInterface
     {
         return match ($this) {
-            self::Today => now()->startOfDay(),
-            self::LastWeek => now()->subDays(7)->startOfDay(),
-            self::LastMonth => now()->subDays(30)->startOfDay(),
-            self::LastQuarter => now()->subDays(90)->startOfDay(),
-            self::ThisCalendarMonth => now()->startOfMonth(),
-            self::PreviousCalendarMonth => now()->subMonthNoOverflow()->startOfMonth(),
+            self::Today => ViewerTimezone::now()->startOfDay()->utc(),
+            self::LastWeek => ViewerTimezone::now()->subDays(7)->startOfDay()->utc(),
+            self::LastMonth => ViewerTimezone::now()->subDays(30)->startOfDay()->utc(),
+            self::LastQuarter => ViewerTimezone::now()->subDays(90)->startOfDay()->utc(),
+            self::ThisCalendarMonth => ViewerTimezone::now()->startOfMonth()->utc(),
+            self::PreviousCalendarMonth => ViewerTimezone::now()->subMonthNoOverflow()->startOfMonth()->utc(),
             self::AllTime => null,
         };
     }
@@ -63,7 +66,7 @@ enum ReportPeriod: string implements \JsonSerializable
     public function endsAt(): ?CarbonInterface
     {
         return match ($this) {
-            self::PreviousCalendarMonth => now()->subMonthNoOverflow()->endOfMonth(),
+            self::PreviousCalendarMonth => ViewerTimezone::now()->subMonthNoOverflow()->endOfMonth()->utc(),
             default => null,
         };
     }
@@ -82,8 +85,8 @@ enum ReportPeriod: string implements \JsonSerializable
             self::LastMonth => 30,
             self::LastQuarter => 90,
             // Calendar months vary in length, so the span is measured rather than fixed.
-            self::ThisCalendarMonth => (int) now()->startOfMonth()->diffInDays(now()) + 1,
-            self::PreviousCalendarMonth => now()->subMonthNoOverflow()->daysInMonth,
+            self::ThisCalendarMonth => (int) ViewerTimezone::now()->startOfMonth()->diffInDays(ViewerTimezone::now()) + 1,
+            self::PreviousCalendarMonth => ViewerTimezone::now()->subMonthNoOverflow()->daysInMonth,
             self::AllTime => null,
         };
     }
