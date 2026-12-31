@@ -132,6 +132,7 @@ class SyncPullRequestDetails implements ShouldQueue
                     'additions' => $commitAttrs['additions'],
                     'deletions' => $commitAttrs['deletions'],
                     'changed_files_count' => $commitAttrs['changed_files_count'],
+                    'is_merge' => RepositoryCommit::detectMerge(data_get($commit, 'parents'), $commitAttrs['message']),
                     'committed_at' => $commitAttrs['committed_at'],
                     'stats_synced' => true,
                 ],

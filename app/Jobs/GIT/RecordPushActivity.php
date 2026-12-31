@@ -102,6 +102,7 @@ class RecordPushActivity implements ShouldQueue
                 'additions' => 0,
                 'deletions' => 0,
                 'changed_files_count' => $this->countChangedFiles($payload),
+                'is_merge' => RepositoryCommit::detectMerge(null, data_get($payload, 'message')),
                 'stats_synced' => false,
             ],
         );
@@ -146,6 +147,7 @@ class RecordPushActivity implements ShouldQueue
                 'additions' => (int) data_get($detail, 'stats.additions', 0),
                 'deletions' => (int) data_get($detail, 'stats.deletions', 0),
                 'changed_files_count' => count((array) data_get($detail, 'files', [])),
+                'is_merge' => RepositoryCommit::detectMerge(data_get($detail, 'parents'), $commit->message),
                 'author_avatar_url' => data_get($detail, 'author.avatar_url'),
                 'stats_synced' => true,
             ])->save();

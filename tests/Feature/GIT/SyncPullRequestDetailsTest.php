@@ -9,6 +9,7 @@ use App\Models\GIT\PullRequest;
 use App\Models\GIT\PullRequestCommit;
 use App\Models\GIT\PullRequestContributor;
 use App\Models\GIT\PullRequestFile;
+use App\Models\GIT\RepositoryCommit;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -153,4 +154,21 @@ it('does not inflate contributor commit counts when re-run', function () {
         ->first();
 
     expect($coAuthor->commit_count)->toBe(2);
+});
+
+it('marks a merge commit inside a pull request as a merge', function () {
+    $pullRequest = detailsPullRequest();
+    Http::fake([
+        'api.github.com/repos/octocat/details/pulls/7/commits*' => Http::response([
+            [...listedCommit('aaa1111'), 'parents' => [['sha' => 'x']]],
+            [...listedCommit('bbb2222'), 'parents' => [['sha' => 'x'], ['sha' => 'y']]],
+        ]),
+        'api.github.com/repos/octocat/details/pulls/7/files*' => Http::response([]),
+        'api.github.com/repos/octocat/details/commits/*' => Http::response(['stats' => ['additions' => 5, 'deletions' => 2], 'files' => []]),
+    ]);
+
+    runDetailsSync($pullRequest);
+
+    expect(RepositoryCommit::query()->orderBy('sha')->pluck('is_merge', 'sha')->all())
+        ->toBe(['aaa1111' => false, 'bbb2222' => true]);
 });

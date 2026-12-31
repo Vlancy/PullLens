@@ -181,3 +181,20 @@ test('the number of queries does not grow with the number of people', function (
 
     expect($count())->toBe($one);
 });
+
+test('a merge commit does not repeat the merged work under whoever merged it', function () {
+    commitToday($this->repository, 'octo', '08:00:00', ['additions' => 317, 'deletions' => 120]);
+    commitToday($this->repository, 'merger', '08:02:00', [
+        'message' => 'Merge pull request #1005 from acme/dev',
+        'additions' => 317,
+        'deletions' => 120,
+        'is_merge' => true,
+    ]);
+    $service = app(TodayActivityService::class);
+    $scope = RepositoryScope::unrestricted();
+
+    expect($service->summary($scope))->toMatchArray(['people' => 1, 'commits' => 1, 'additions' => 317, 'deletions' => 120])
+        ->and(array_column($service->latestPeople($scope, 5), 'author_login'))->toBe(['octo'])
+        ->and($service->feed($scope, withReviews: false))->toHaveCount(1)
+        ->and(array_sum($service->commitsByHour($scope)))->toBe(1);
+});
