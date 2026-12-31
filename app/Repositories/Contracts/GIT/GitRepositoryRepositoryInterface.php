@@ -44,6 +44,13 @@ interface GitRepositoryRepositoryInterface extends RepositoryInterface
     public function findByProviderRepoId(string $provider, int $providerRepoId): ?GitRepository;
 
     /**
+     * Provider ids of the repositories other accounts of the same provider already track.
+     *
+     * @return array<int, int>
+     */
+    public function trackedByOtherAccounts(GitAccount $account): array;
+
+    /**
      * Return the repositories for an account that are NOT in the given provider ID set.
      * Used to load repos about to be untracked before the delete runs.
      *

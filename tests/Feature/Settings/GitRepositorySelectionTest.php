@@ -280,3 +280,38 @@ test('tracked repositories are exposed to the git platforms page', function () {
             ->etc(),
         );
 });
+
+test('a repository another account already tracks is not tracked twice', function () {
+    $first = gitOperatorAccount();
+    $second = gitOperatorAccount('2002');
+    $tracked = GitRepository::query()->create([
+        'git_account_id' => $first->id,
+        'provider' => GitProvider::Github,
+        'provider_repo_id' => 200,
+        'owner_login' => 'acme-inc',
+        'name' => 'org-repo',
+        'full_name' => 'acme-inc/org-repo',
+    ]);
+
+    Http::fake([
+        'api.github.com/user/installations?*' => Http::response([
+            'installations' => [
+                ['id' => 22, 'account' => ['login' => 'acme-inc', 'type' => 'Organization', 'avatar_url' => null]],
+            ],
+        ]),
+        'api.github.com/user/installations/22/repositories*' => Http::response([
+            'repositories' => [
+                ['id' => 200, 'name' => 'org-repo', 'full_name' => 'acme-inc/org-repo', 'default_branch' => 'main', 'private' => true, 'html_url' => 'https://github.com/acme-inc/org-repo'],
+            ],
+        ]),
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('integrations.repositories.store', GitProvider::Github->value), [
+            'account_id' => $second->id,
+            'repositories' => [['provider_repo_id' => 200, 'installation_id' => 22]],
+        ])
+        ->assertRedirect(route('integrations.edit'));
+
+    expect(GitRepository::query()->sole()->is($tracked))->toBeTrue();
+});
