@@ -2,11 +2,19 @@
 
 namespace App\Ai\Tools;
 
-use App\Services\Reports\ReportService;
+use App\Exceptions\Assistant\ReportDataUnavailableException;
+use App\Services\Reports\CommitQualityReportService;
+use App\Services\Reports\DailyActivityReportService;
+use App\Services\Reports\DeveloperDailyReportService;
+use App\Services\Reports\DeveloperMetricsReportService;
+use App\Services\Reports\OverviewReportService;
+use App\Services\Reports\RepositoryReportService;
+use App\Support\Reports\ReportPeriod;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 use Stringable;
+use Throwable;
 
 class QueryReportDataTool implements Tool
 {
@@ -23,21 +31,15 @@ class QueryReportDataTool implements Tool
      */
     public function handle(Request $request): Stringable|string
     {
-        $reports = app(ReportService::class);
-
         $action = (string) $request->string('action');
-        $period = (string) ($request->string('period') ?: 'all');
+        $period = ReportPeriod::tryFrom((string) $request->string('period'));
         $developer = $request->has('developer') ? trim((string) $request->string('developer')) : null;
 
-        $data = match ($action) {
-            'team_overview' => $reports->overview(),
-            'developer_stats' => $reports->developers($period),
-            'repositories' => $reports->repositories(),
-            'commit_quality' => $reports->commits($period),
-            'daily_activity' => $reports->daily($period === 'all' ? '30d' : $period),
-            'developer_daily' => $reports->developerDaily($period === 'all' ? '7d' : $period),
-            default => ['error' => "Unknown action: {$action}"],
-        };
+        try {
+            $data = $this->fetch($action, $period);
+        } catch (Throwable $e) {
+            throw new ReportDataUnavailableException("Report [{$action}] failed: {$e->getMessage()}", previous: $e);
+        }
 
         if ($developer !== null && is_array($data) && isset($data[0])) {
             $data = array_values(array_filter($data, fn ($row) => isset($row['author_login'])
@@ -47,6 +49,24 @@ class QueryReportDataTool implements Tool
         }
 
         return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Run the report behind an action.
+     *
+     * @return array<int|string, mixed>
+     */
+    private function fetch(string $action, ?ReportPeriod $period): array
+    {
+        return match ($action) {
+            'team_overview' => app(OverviewReportService::class)->handle($period ?? ReportPeriod::AllTime),
+            'developer_stats' => app(DeveloperMetricsReportService::class)->handle($period ?? ReportPeriod::AllTime),
+            'repositories' => app(RepositoryReportService::class)->handle(),
+            'commit_quality' => app(CommitQualityReportService::class)->handle($period ?? ReportPeriod::AllTime),
+            'daily_activity' => app(DailyActivityReportService::class)->handle($period ?? ReportPeriod::LastMonth),
+            'developer_daily' => app(DeveloperDailyReportService::class)->handle($period ?? ReportPeriod::LastWeek),
+            default => ['error' => "Unknown action: {$action}"],
+        };
     }
 
     /**
@@ -62,8 +82,8 @@ class QueryReportDataTool implements Tool
                 ->description('The type of report data to fetch.')
                 ->required(),
             'period' => $schema->string()
-                ->enum(['all', '7d', '30d', '90d', '1y'])
-                ->description('Time period filter. Use "all" for all-time data. Defaults to "all".'),
+                ->enum(ReportPeriod::values())
+                ->description('Time period filter. Use "today" for questions about today. Defaults to "all", or to a recent window for the daily reports. Ignored by "repositories".'),
             'developer' => $schema->string()
                 ->description('Optional: filter results to a specific developer by login or name substring.')
                 ->nullable(),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Assistant;
 
 use App\Ai\Agents\AssistantAgent;
 use App\Enums\AI\AiOperation;
+use App\Exceptions\Assistant\ReportDataUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Assistant\AssistantChatRequest;
 use App\Models\AI\AiProvider;
@@ -11,6 +12,8 @@ use App\Services\AI\AiProviderConfigResolver;
 use App\Services\AI\AiUsageRecorder;
 use App\Services\AI\ResolvedAiProvider;
 use App\Services\Assistant\AssistantConversationStore;
+use App\Services\Assistant\AssistantScopeGuard;
+use Generator;
 use Illuminate\Support\Facades\Log;
 use Laravel\Ai\Responses\StreamedAgentResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +23,7 @@ use Throwable;
  * Streams one assistant turn back to the browser as server-sent events.
  *
  * The conversation history comes from the server-side store, never from the request,
- * and provider failures are reported generically - a provider's exception text often
+ * a scope check screens every message before the assistant sees it, and provider failures are reported generically - a provider's exception text often
  * echoes the request, API key included.
  */
 class AssistantChatController extends Controller
@@ -29,11 +32,12 @@ class AssistantChatController extends Controller
     private const STREAM_TIMEOUT_SECONDS = 25;
 
     /**
-     * Inject the ai provider config resolver, assistant conversation store and ai usage recorder this class delegates to.
+     * Inject the ai provider config resolver, assistant conversation store, assistant scope guard and ai usage recorder this class delegates to.
      */
     public function __construct(
         private readonly AiProviderConfigResolver $configResolver,
         private readonly AssistantConversationStore $conversations,
+        private readonly AssistantScopeGuard $scope,
         private readonly AiUsageRecorder $usage,
     ) {}
 
@@ -47,9 +51,10 @@ class AssistantChatController extends Controller
         $startedAt = microtime(true);
 
         $provider = $this->resolveProvider($request->providerId());
+        $history = $this->conversations->get($userId);
 
         $stream = AssistantAgent::make()
-            ->withHistory($this->conversations->get($userId))
+            ->withHistory($history)
             ->stream(
                 $message,
                 provider: $provider->configName,
@@ -71,7 +76,29 @@ class AssistantChatController extends Controller
             );
         });
 
-        return $this->streamEvents($stream);
+        return $this->streamEvents($this->screened(
+            $stream,
+            fn (): bool => $this->scope->allows($message, $history, $provider, $userId),
+        ));
+    }
+
+    /**
+     * Yield the assistant's events, or only the refusal when the message is out of scope.
+     *
+     * The assistant's stream is lazy, so a blocked message is never sent to it. The
+     * exchange is not stored either, which keeps blocked text out of later prompts.
+     *
+     * @param  callable(): bool  $isAllowed
+     */
+    private function screened(iterable $stream, callable $isAllowed): Generator
+    {
+        if (! $isAllowed()) {
+            yield json_encode(['type' => 'text_delta', 'delta' => AssistantAgent::REFUSAL]);
+
+            return;
+        }
+
+        yield from $stream;
     }
 
     /**
@@ -85,11 +112,16 @@ class AssistantChatController extends Controller
                     yield 'data: '.((string) $event)."\n\n";
                 }
             } catch (Throwable $e) {
-                Log::warning('assistant.stream_failed', ['error' => $e->getMessage()]);
+                Log::warning('assistant.stream_failed', [
+                    'exception' => ($e->getPrevious() ?? $e)::class,
+                    'error' => $e->getMessage(),
+                ]);
 
                 yield 'data: '.json_encode([
                     'type' => 'error',
-                    'message' => 'The AI provider failed to respond. Please check your AI provider settings.',
+                    'message' => $e instanceof ReportDataUnavailableException
+                        ? 'PullLens could not load the data for this question. Check the server log for details.'
+                        : 'The AI provider failed to respond. Please check your AI provider settings.',
                 ])."\n\n";
             }
 

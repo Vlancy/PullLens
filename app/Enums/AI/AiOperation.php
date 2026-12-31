@@ -15,6 +15,7 @@ enum AiOperation: string implements \JsonSerializable
     case FindingDispute = 'finding_dispute';
     case CommentReply = 'comment_reply';
     case AssistantChat = 'assistant_chat';
+    case AssistantScopeCheck = 'assistant_scope_check';
     case ConnectionTest = 'connection_test';
     case RepositoryProfile = 'repository_profile';
     case FeatureGrouping = 'feature_grouping';
@@ -29,6 +30,7 @@ enum AiOperation: string implements \JsonSerializable
             self::FindingDispute => 'Finding dispute',
             self::CommentReply => 'Comment reply',
             self::AssistantChat => 'Assistant chat',
+            self::AssistantScopeCheck => 'Assistant scope check',
             self::ConnectionTest => 'Connection test',
             self::RepositoryProfile => 'Repository profile',
             self::FeatureGrouping => 'Feature grouping',
@@ -45,7 +47,7 @@ enum AiOperation: string implements \JsonSerializable
     {
         return match ($this) {
             self::PullRequestReview, self::FindingDispute, self::CommentReply, self::RepositoryProfile, self::FeatureGrouping => true,
-            self::AssistantChat, self::ConnectionTest => false,
+            self::AssistantChat, self::AssistantScopeCheck, self::ConnectionTest => false,
         };
     }
 

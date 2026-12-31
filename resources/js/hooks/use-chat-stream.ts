@@ -39,7 +39,8 @@ export function useChatStream(
             setError(null);
 
             const abort = new AbortController();
-            const timeoutId = setTimeout(() => abort.abort(), 30_000);
+            // Covers the scope check plus several rounds of data lookups.
+            const timeoutId = setTimeout(() => abort.abort(), 60_000);
 
             try {
                 const csrf =
