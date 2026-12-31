@@ -149,13 +149,14 @@ class TodayActivityService
     }
 
     /**
-     * Today's commits by a known account.
+     * Today's commits by a known account, merges left out.
      *
      * @return Builder<RepositoryCommit>
      */
     private function commits(RepositoryScope $scope): Builder
     {
         return $scope->applyTo($this->today(RepositoryCommit::query(), 'committed_at'))
+            ->withoutMerges()
             ->whereNotNull('author_login');
     }
 

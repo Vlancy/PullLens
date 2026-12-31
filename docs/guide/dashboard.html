@@ -63,16 +63,6 @@
 <tr><td><em>n</em> critical or high findings require attention</td><td>Unresolved high-risk findings on open pull requests. Click through to <a href="findings.html">Findings</a>.</td></tr>
 </table>
 
-<h2 id="today">Today Activities</h2>
-<p>The day's totals and the five people who committed most recently. Each person's commits are marked on a shared timeline, next to their commit count, lines added and removed, and pull requests opened and merged today. The dashed line is the current time. Select the latest commit to list that person's commits, up to the 20 newest, with links to each one.</p>
-<p><b>Open live view</b>, or <b>Today Activities</b> in the sidebar, shows everyone who committed today. It refreshes itself every 15 seconds until you pause it, and adds:</p>
-<ul>
-<li>commits by hour</li>
-<li>a feed of the latest commits, pull requests and AI reviews (reviews need <code>findings.view</code>)</li>
-<li>search by name, sorting, a repository filter, and pages of 20 people</li>
-</ul>
-<p>"Today" follows your browser's timezone. Only commits put someone on the list, so a day spent reviewing does not show, and commits whose email is not linked to a GitHub account are left out. New activity appears once GitHub's webhook has been processed. Both views need the <code>reports.view</code> permission and cover only the repositories you can see.</p>
-
 <h2 id="tiles">The numbers</h2>
 <table>
 <tr><th>Tile</th><th>What it counts</th></tr>
@@ -92,6 +82,16 @@
 <tr><td><strong>Recent reviews</strong></td><td>The latest completed reviews with author, verdict and finding count.</td></tr>
 <tr><td><strong>Top repositories</strong></td><td>Busiest repositories by pull request volume.</td></tr>
 </table>
+
+<h2 id="today">Today Activities</h2>
+<p>The day's totals and the five people who committed most recently. Each person's commits are marked on a shared timeline, next to their commit count, lines added and removed, and pull requests opened and merged today. The dashed line is the current time. Select the latest commit to list that person's commits, up to the 20 newest, with links to each one.</p>
+<p><b>Open live view</b>, or <b>Today Activities</b> in the sidebar, shows everyone who committed today. It refreshes itself every 15 seconds until you pause it, and adds:</p>
+<ul>
+<li>commits by hour</li>
+<li>a feed of the latest commits, pull requests and AI reviews (reviews need <code>findings.view</code>)</li>
+<li>search by name, sorting, a repository filter, and pages of 20 people</li>
+</ul>
+<p>"Today" follows your browser's timezone. Only commits put someone on the list, so a day spent reviewing does not show, and commits whose email is not linked to a GitHub account are left out. Merge commits are not counted, because they repeat the lines of the commits they bring in; the merge itself shows as a merged pull request. New activity appears once GitHub's webhook has been processed. Both views need the <code>reports.view</code> permission and cover only the repositories you can see.</p>
 
 <div class="note"><strong>Scoped to what you can see</strong>
 <p>If your account is limited to certain repositories, every number here covers only those. Two people can open the same dashboard and correctly see different totals. A role without <code>findings.view</code> sees the delivery numbers but not the findings panels.</p></div>

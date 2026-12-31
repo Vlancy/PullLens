@@ -76,6 +76,7 @@ class DeveloperDailyReportService
         $day = DB::raw(ViewerTimezone::sqlDate('committed_at'));
 
         return RepositoryCommit::query()
+            ->withoutMerges()
             ->whereNotNull('author_login')
             ->where('committed_at', '>=', $since)
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))

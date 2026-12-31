@@ -3,6 +3,7 @@
 namespace App\Models\GIT;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'additions',
     'deletions',
     'changed_files_count',
+    'is_merge',
     'committed_at',
     'stats_synced',
 ])]
@@ -38,9 +40,36 @@ class RepositoryCommit extends Model
             'additions' => 'integer',
             'deletions' => 'integer',
             'changed_files_count' => 'integer',
+            'is_merge' => 'boolean',
             'committed_at' => 'datetime',
             'stats_synced' => 'boolean',
         ];
+    }
+
+    /**
+     * Whether a commit is a merge: it has several parents or, when GitHub's answer did
+     * not include them, carries a message git or GitHub writes for merges.
+     *
+     * @param  array<int, mixed>|null  $parents
+     */
+    public static function detectMerge(?array $parents, ?string $message): bool
+    {
+        return $parents !== null
+            ? count($parents) > 1
+            : preg_match("/^Merge (pull request #|branch '|remote-tracking branch ')/", (string) $message) === 1;
+    }
+
+    /**
+     * Leave out merge commits when counting work.
+     *
+     * GitHub reports a merge's lines as everything it brought in, which repeats commits
+     * already recorded and credits them to whoever merged.
+     *
+     * @param  Builder<RepositoryCommit>  $query
+     */
+    public function scopeWithoutMerges(Builder $query): void
+    {
+        $query->where('is_merge', false);
     }
 
     /**

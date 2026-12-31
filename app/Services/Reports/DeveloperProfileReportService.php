@@ -67,6 +67,7 @@ class DeveloperProfileReportService
     private function contributionCalendar(string $login, ?string $repositoryId): array
     {
         $rows = RepositoryCommit::query()
+            ->withoutMerges()
             ->where('author_login', $login)
             ->where('committed_at', '>=', ViewerTimezone::now()->subDays(self::CALENDAR_DAYS - 1)->startOfDay()->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
@@ -193,6 +194,7 @@ class DeveloperProfileReportService
     private function dayOfWeekPattern(string $login, ?string $repositoryId): array
     {
         $counts = RepositoryCommit::query()
+            ->withoutMerges()
             ->where('author_login', $login)
             ->where('committed_at', '>=', ViewerTimezone::now()->subDays(self::CALENDAR_DAYS)->startOfDay()->utc())
             ->when($repositoryId, fn (Builder $q) => $q->where('git_repository_id', $repositoryId))
