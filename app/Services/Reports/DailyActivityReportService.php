@@ -101,6 +101,7 @@ class DailyActivityReportService
     private function commitsByDate(CarbonInterface $since, ?string $authorLogin): Collection
     {
         return PullRequestCommit::query()
+            ->countedOnce()
             ->where('committed_at', '>=', $since)
             ->when($authorLogin, fn (Builder $q) => $q->where('author_login', $authorLogin))
             ->select([

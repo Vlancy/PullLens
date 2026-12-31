@@ -3,12 +3,15 @@
 namespace App\Models\GIT;
 
 use App\Enums\GIT\PullRequestState;
+use App\Support\Database\Table;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'git_repository_id',
@@ -160,5 +163,27 @@ class PullRequest extends Model
     public function events(): HasMany
     {
         return $this->hasMany(PullRequestEvent::class);
+    }
+
+    /**
+     * Subquery for the merged pull request a commit is the squash of, if any.
+     *
+     * Such a commit repeats commits already recorded for that pull request. A pull request
+     * merged by fast-forward ends on its own head commit, which is work and not a squash.
+     *
+     * @param  string  $shaColumn  Outer column holding the commit's SHA.
+     * @param  string  $repositoryColumn  Outer column holding its repository id.
+     */
+    public static function squashedInto(string $shaColumn, string $repositoryColumn): QueryBuilder
+    {
+        return DB::table(Table::as(self::class, 'sq'))
+            ->select('sq.id')
+            ->whereColumn('sq.merge_commit_sha', $shaColumn)
+            ->whereColumn('sq.git_repository_id', $repositoryColumn)
+            ->whereNotNull('sq.merged_at')
+            ->whereColumn('sq.head_sha', '!=', 'sq.merge_commit_sha')
+            ->whereExists(DB::table(Table::as(PullRequestCommit::class, 'sqc'))
+                ->select('sqc.id')
+                ->whereColumn('sqc.pull_request_id', 'sq.id'));
     }
 }

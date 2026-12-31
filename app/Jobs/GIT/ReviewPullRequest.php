@@ -15,6 +15,7 @@ use App\Models\GIT\PullRequestReview;
 use App\Models\GIT\PullRequestReviewFinding;
 use App\Services\AI\AiProviderConfigResolver;
 use App\Services\AI\AiUsageRecorder;
+use App\Services\Findings\ReviewFindingRecorder;
 use App\Services\Git\GitHubApiClient;
 use App\Services\Tasks\Features\FeatureCandidateProvider;
 use App\Services\Tasks\TaskCandidateProvider;
@@ -232,7 +233,8 @@ class ReviewPullRequest implements ShouldBeUnique, ShouldQueue
                 PullRequestReview::where('pull_request_id', $pullRequest->id)
                     ->where('head_sha', $headSha)
                     ->whereNot('posted_to_provider', true)
-                    ->delete();
+                    ->get()
+                    ->each(fn (PullRequestReview $partial) => app(ReviewFindingRecorder::class)->discard($partial, $previousReview));
             }
 
             $review = PullRequestReview::create([
@@ -261,23 +263,7 @@ class ReviewPullRequest implements ShouldBeUnique, ShouldQueue
 
             $findings = (array) data_get($result, 'findings', []);
 
-            foreach ($findings as $finding) {
-                PullRequestReviewFinding::create([
-                    'pull_request_review_id' => $review->id,
-                    'pull_request_id' => $pullRequest->id,
-                    'git_repository_id' => $repository->id,
-                    'dedupe_key' => (string) data_get($finding, 'dedupe_key'),
-                    'title' => (string) data_get($finding, 'title'),
-                    'severity' => (string) data_get($finding, 'severity'),
-                    'category' => (string) data_get($finding, 'category'),
-                    'file' => (string) data_get($finding, 'file'),
-                    'file_language' => data_get($finding, 'file_language'),
-                    'line' => data_get($finding, 'line'),
-                    'confidence' => (float) data_get($finding, 'confidence', 0.5),
-                    'explanation' => (string) data_get($finding, 'explanation'),
-                    'suggested_fix' => (string) data_get($finding, 'suggested_fix'),
-                ]);
-            }
+            app(ReviewFindingRecorder::class)->record($pullRequest, $review, $findings);
 
             // Ledger entry for what this review cost. Written after the review row so
             // the record can point at it; best-effort, never fatal.

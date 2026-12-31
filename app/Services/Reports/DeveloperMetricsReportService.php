@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  *
  *  - Volume metrics (PRs, commits, lines) are attributed per author-per-PR, so a PR
  *    with three committers contributes to all three developers with each one's own
- *    commit count.
+ *    commit count. A commit several PRs carried counts in the first one to merge.
  *  - PR-level metrics that cannot be split (findings, estimated effort) go to the
  *    PR's *primary* author - the developer who added the most lines - otherwise a
  *    one-line drive-by commit would inherit the whole PR's findings.
@@ -159,6 +159,7 @@ class DeveloperMetricsReportService
         $authorPrPairs = PullRequestCommit::query()
             ->from(Table::as(PullRequestCommit::class, 'c'))
             ->join(Table::as(PullRequest::class, 'pr'), 'pr.id', '=', 'c.pull_request_id')
+            ->countedOnce('c')
             ->whereNotNull('c.author_login')
             ->when($since, fn (Builder $q) => $q->where('pr.opened_at', '>=', $since))
             ->when($repositoryId, fn (Builder $q) => $q->where('pr.git_repository_id', $repositoryId))
@@ -208,6 +209,7 @@ class DeveloperMetricsReportService
             ->from(Table::as(PullRequestCommit::class, 'c'))
             ->join(Table::as(PullRequest::class, 'pr'), 'pr.id', '=', 'c.pull_request_id')
             ->join(Table::as(PullRequestReview::class, 'rev'), 'rev.pull_request_id', '=', 'pr.id')
+            ->where('c.is_merge', false)
             ->whereNotNull('c.author_login')
             ->when($since, fn (Builder $q) => $q->where('pr.opened_at', '>=', $since))
             ->when($repositoryId, fn (Builder $q) => $q->where('pr.git_repository_id', $repositoryId))
@@ -322,6 +324,7 @@ class DeveloperMetricsReportService
     {
         $ranked = PullRequestCommit::query()
             ->from(Table::as(PullRequestCommit::class, 'c'))
+            ->where('c.is_merge', false)
             ->whereNotNull('c.author_login')
             ->select([
                 'c.pull_request_id',

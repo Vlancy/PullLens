@@ -56,9 +56,10 @@ class FindingFilterOptionsService
                 $findings,
                 Table::of(PullRequestReviewFinding::class).'.git_repository_id',
             ))
-            ->groupBy('author_login', 'author_name', 'author_avatar_url')
+            ->groupBy('author_login')
             ->orderBy('author_name')
-            ->get(['author_login', 'author_name', 'author_avatar_url'])
+            ->selectRaw('author_login, MAX(author_name) as author_name, MAX(author_avatar_url) as author_avatar_url')
+            ->get()
             ->map(static fn (PullRequest $pr): array => [
                 'login' => $pr->author_login,
                 'name' => $pr->author_name,

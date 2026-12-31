@@ -62,7 +62,7 @@ class FeatureCandidateProvider
 
         return $scope->applyTo(TaskFeature::query())
             ->active()
-            ->withCount('tasks')
+            ->withCount(['tasks' => fn ($q) => $q->withoutRepeats()])
             // COALESCE keeps task-less features last: pgsql sorts NULLs first on DESC.
             ->orderByRaw("COALESCE(({$latest->toSql()}), '1970-01-01 00:00:00') desc")
             ->orderBy('name')

@@ -28,12 +28,13 @@ class TaskRecorder
     private const MAX_TASKS_PER_PULL_REQUEST = 20;
 
     /**
-     * Inject the task linker, external reference detector and feature resolver this class delegates to.
+     * Inject the task linker, external reference detector, feature resolver and repeat marker this class delegates to.
      */
     public function __construct(
         private readonly TaskLinker $linker,
         private readonly ExternalReferenceDetector $references,
         private readonly FeatureResolver $features,
+        private readonly RepeatedTaskMarker $repeats,
     ) {}
 
     /**
@@ -100,8 +101,11 @@ class TaskRecorder
 
         // Linking runs after the tasks are committed: a link can point at a sibling
         // recorded moments ago, and resolving it needs every row to exist first.
+        $this->repeats->mark($pullRequest);
+
         foreach ($saved as [$task, $links]) {
-            $this->linker->apply($task, $links);
+            // A repeat is the earlier task itself, not something that fixes or extends it.
+            $this->linker->apply($task, $task->refresh()->is_repeat ? [] : $links);
         }
 
         return count($saved);
@@ -191,6 +195,9 @@ class TaskRecorder
                 'first_delivered_at' => DB::raw('COALESCE(first_delivered_at, '.$this->quotedTimestamp($pullRequest->merged_at).')'),
                 'updated_at' => now(),
             ]);
+
+        // The commits may have been synced after the review recorded these tasks.
+        $this->repeats->mark($pullRequest);
 
         // Delivery changes the lifecycle, and inbound links may already exist.
         $this->linker->refreshStatuses(

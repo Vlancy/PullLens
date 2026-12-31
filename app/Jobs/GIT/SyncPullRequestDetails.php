@@ -104,6 +104,7 @@ class SyncPullRequestDetails implements ShouldQueue
                 'additions' => (int) data_get($detail, 'stats.additions', 0),
                 'deletions' => (int) data_get($detail, 'stats.deletions', 0),
                 'changed_files_count' => count((array) data_get($detail, 'files', [])),
+                'is_merge' => RepositoryCommit::detectMerge(data_get($commit, 'parents'), data_get($commit, 'commit.message')),
                 // Kept so a task can be attributed to the commit that carried its files
                 // rather than to whoever opened the pull request.
                 'files' => array_values(array_filter(array_map(
@@ -132,7 +133,7 @@ class SyncPullRequestDetails implements ShouldQueue
                     'additions' => $commitAttrs['additions'],
                     'deletions' => $commitAttrs['deletions'],
                     'changed_files_count' => $commitAttrs['changed_files_count'],
-                    'is_merge' => RepositoryCommit::detectMerge(data_get($commit, 'parents'), $commitAttrs['message']),
+                    'is_merge' => $commitAttrs['is_merge'],
                     'committed_at' => $commitAttrs['committed_at'],
                     'stats_synced' => true,
                 ],

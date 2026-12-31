@@ -94,7 +94,8 @@
 <figure><img src="../images/guide/reports-daily-effort.jpg" alt="What each developer worked on, day by day." loading="lazy"><figcaption>What each developer worked on, day by day.</figcaption></figure>
 <p>One row per developer per day: commits, the time of the first and last, lines, an active window and whether the day was productive. The active window is the span between first and last commit - a proxy for engaged time, not a timesheet. A single-commit day shows no span at all.</p>
 <p>Days and times in every report follow your browser's timezone. Commit times come from the author's own machine.</p>
-<p>Sourced from all recorded commits, including direct pushes when <em>Record all push activity</em> is enabled, de-duplicated by SHA. Merge commits are not counted: they repeat the lines of the commits they bring in.</p>
+<p>Sourced from all recorded commits, including direct pushes when <em>Record all push activity</em> is enabled, de-duplicated by SHA. Merge and squash commits are not counted: they repeat the lines of the commits they bring in.</p>
+<p>In every report a commit counts once, in the first pull request that merged it, however many release merges carry it onwards. The same goes for tasks: when <code>dev</code> merges into <code>main</code>, work already recorded from an earlier pull request is not delivered a second time.</p>
 
 <h2 id="ai-usage">AI usage</h2>
 <figure><img src="../images/guide/reports-ai-usage.jpg" alt="Tokens and estimated cost for every provider call." loading="lazy"><figcaption>Tokens and estimated cost for every provider call.</figcaption></figure>

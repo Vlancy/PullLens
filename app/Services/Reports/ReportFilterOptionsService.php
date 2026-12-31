@@ -90,9 +90,10 @@ class ReportFilterOptionsService
     {
         return PullRequest::query()
             ->whereNotNull('author_login')
-            ->groupBy('author_login', 'author_name')
+            ->groupBy('author_login')
             ->orderBy('author_name')
-            ->get(['author_login', 'author_name'])
+            ->selectRaw('author_login, MAX(author_name) as author_name')
+            ->get()
             ->map(static fn (PullRequest $pr): array => [
                 'author_login' => $pr->author_login,
                 'author_name' => $pr->author_name,

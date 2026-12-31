@@ -72,6 +72,7 @@ class CommitQualityReportService
     private function authorTotals(?CarbonInterface $since): Collection
     {
         return PullRequestCommit::query()
+            ->countedOnce()
             ->whereNotNull('author_login')
             ->when($since, fn (Builder $q) => $q->where('committed_at', '>=', $since))
             ->select([
@@ -99,6 +100,7 @@ class CommitQualityReportService
     private function lowEffortExamples(?CarbonInterface $since, array $logins): array
     {
         $rows = PullRequestCommit::query()
+            ->countedOnce()
             ->whereIn('author_login', $logins)
             ->when($since, fn (Builder $q) => $q->where('committed_at', '>=', $since))
             ->whereRaw(LowEffortCommitRule::sqlCaseExpression('message').' = 1')
