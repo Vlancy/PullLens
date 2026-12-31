@@ -327,8 +327,6 @@ export default function Dashboard({
                     </div>
                 )}
 
-                {today_activity && <TodayActivities {...today_activity} />}
-
                 {/* ── Stat cards ─────────────────────────────────────────── */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     <StatCard
@@ -510,7 +508,13 @@ export default function Dashboard({
                                 </CardContent>
                             </Card>
                         </div>
+                    </>
+                )}
 
+                {today_activity && <TodayActivities {...today_activity} />}
+
+                {can_view_findings && (
+                    <>
                         {/* ── Recent reviews + top repositories ──────────────────── */}
                         <div className="grid gap-4 lg:grid-cols-3">
                             <Card className="lg:col-span-2">
